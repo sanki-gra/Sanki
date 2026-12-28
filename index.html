@@ -234,7 +234,7 @@ const at=(a,s)=>{const i=clamp(s,0,a.length-1.001),j=i|0;return a[j]+(a[j+1]-a[j
 const fresh=()=>({go:0,s:SA,v:0,ph:0,w:0,st:0,t:0,max:0,hit:0,crash:0,done:0,falls:0,kick:0,g:0,sl:0,gf:1,scr:0,tip:0,ts:0,tips:0,hd:0,ed:0,bumps:0});
 function step(S,T,inp,dt,tol,q=GEAR[1],gas=0){if(T.nat)return road(S,T,inp,dt,q,gas);
   S.g+=(gas-S.g)*Math.min(1,dt*7);const up=Math.max(0,S.g),br=Math.max(0,-S.g); // inp: -1..1
-  const k=at(T.K,S.s),gr=at(T.GR,S.s);if(S.tip>0){S.tip=Math.max(0,S.tip-dt);inp=0}
+  const k=at(T.K,S.s),gr=at(T.GR,S.s);if(S.tip>0){S.v-=S.v*Math.min(1,1.5*dt/(S.tip+.02));const q=1-Math.min(1,dt*3);S.ph*=q;S.w*=q;S.tip=Math.max(0,S.tip-dt);inp=0;if(!S.tip&&!S.done){S.v=S.w=S.sl=S.st=0;S.kick=1}}
   // poślizg: długi, mocny skręt przy dużej prędkości ustawia sanki bokiem
   const sg0=S.st*clamp((Math.abs(S.st)-.5)/.4,0,1)*clamp((S.v-8)/14,0,1);S.sl+=(clamp(sg0,-1,1)-S.sl)*Math.min(1,dt*(Math.abs(sg0)>Math.abs(S.sl)?2.4:6));const sa=Math.abs(S.sl);
   S.scr*=1-Math.min(1,dt*6);
@@ -953,13 +953,10 @@ const brdC=document.createElement('canvas');brdC.width=1024;brdC.height=704;cons
   const add=(w,h,d,m,x,y,z)=>{const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);brd.add(o)};add(BW+.3,BH+.3,.2,dk,0,0,0);add(BW+.5,.16,.34,rd,0,BH/2+.2,0);for(const x of[-1,1])add(.2,9,.2,rd,x*3.25,-2.6,-.05);add(6.7,.2,.2,rd,0,BH/2-.3,-.12);scene.add(brd)}
 function board(me){const w=me?standA():[],mx=me&&mixd(),L=[];
   // wyniki tej rozgrywki, a pod nimi ci, którzy jeszcze nie jechali
-  if(me&&save.np===1&&runs.length>1){runs.forEach((q,i)=>L.push([i+1,tr('Zjazd '+(i+1)),clk(q.t),i===runs.length-1]));L.push(['=',tr('Suma'),clk(sum(runs.map(q=>q.t))),0])}else if(me){for(const g of mx?[1,0]:[-1]){let i=0;for(const q of w)if(g<0||sx(q.c)===g)L.push([++i,q.n+(mx?({pl:[' (M)',' (K)'],en:[' (M)',' (W)'],de:[' (M)',' (F)']})[LG][g]:''),clk(q.t),q.c===turn,q.k])}if(save.np>1)for(let c=0;c<save.np;c++)if(!w.some(q=>q.c===c))L.push(['–',tr(nm(c)),'',0,0])}
-  // jeden przejazd: na wolnym miejscu międzyczasy i prędkość
-  const D=[];if(me&&L.length<3){(S.sp||[]).slice(0,L.length<2?3:2).forEach((q,i)=>D.push([(i+1)*500+' m',clk(q)]));D.push([tr('Najwyższa prędkość'),Math.round(S.max*3.6)+' km/h'])}
+  if(me&&save.np===1&&runs.length>1){runs.forEach((q,i)=>L.push([i+1,tr('Zjazd '+(i+1)),clk(q.t),i===runs.length-1,q.mx]));L.push(['=',tr('Suma'),clk(sum(runs)),0])}else if(me){for(const g of mx?[1,0]:[-1]){let i=0;for(const q of w)if(g<0||sx(q.c)===g)L.push([++i,q.n+(mx?({pl:[' (M)',' (K)'],en:[' (M)',' (W)'],de:[' (M)',' (F)']})[LG][g]:''),clk(q.t),q.c===turn,q.z[q.z.length-1].mx])}if(save.np>1)for(let c=0;c<save.np;c++)if(!w.some(q=>q.c===c))L.push(['–',tr(nm(c)),'',0,0])}
   brdDraw=()=>{const x=brdX,W=1024,H=704,F=(s,w=700)=>x.font=w+' '+s+'px "Barlow Condensed","Arial Narrow",sans-serif',tx=(s,a,b,al,c,mw)=>{x.textAlign=al;x.fillStyle=c;x.fillText(s,a,b,mw)};x.textBaseline='middle';x.fillStyle='#07121b';x.fillRect(0,0,W,H);
     x.fillStyle='#12354a';x.fillRect(0,0,W,118);F(74);tx(trName(lv),36,63,'left','#fff',600);F(40,600);tx(tr(DISC[save.md]),W-36,65,'right','#a9d4ea',330);
-    const n=Math.max(4,L.length+D.length),h=(H-126)/n;L.forEach(([p,s,v,cur],i)=>{const y=122+h*(i+.5);x.fillStyle=cur?'#f2c230':'#0e2230';if(cur||i%2===0)x.fillRect(12,y-h/2+5,W-24,h-10);const c=cur?'#0c2536':v?'#ffd873':'#6d8795',z=Math.min(h*.68,96);F(z);tx(p,70,y+3,'center',c,70);const vw=v?Math.min(x.measureText(v).width,340):0;tx(s,134,y+3,'left',cur?c:v?'#fff':c,W-200-vw);if(v)tx(v,W-40,y+3,'right',c,340)});
-    D.forEach(([s,v],i)=>{const y=122+h*(L.length+i+.5);F(Math.min(h*.5,62),600);tx(s,50,y+3,'left','#a9d4ea',520);tx(v,W-40,y+3,'right','#fff',380)});
+    const n=Math.max(4,L.length),h=(H-126)/n;L.forEach(([p,s,v,cur,mx],i)=>{const y=122+h*(i+.5);x.fillStyle=cur?'#f2c230':'#0e2230';if(cur||i%2===0)x.fillRect(12,y-h/2+5,W-24,h-10);const c=cur?'#0c2536':v?'#ffd873':'#6d8795',z=Math.min(h*.68,86);F(z);tx(p,70,y+3,'center',c,70);let vw=v?Math.min(x.measureText(v).width,340):0;if(v)tx(v,W-40,y+3,'right',c,340);if(mx){const o=W-72-vw;F(z*.56,600);tx(mx+' km/h',o,y+3+z*.1,'right',cur?c:'#a9d4ea',230);vw+=32+Math.min(x.measureText(mx+' km/h').width,230);F(z)}tx(s,134,y+3,'left',cur?c:v?'#fff':c,W-200-vw)});
     brdTx.needsUpdate=true};brdDraw()}
 function placeBoard(){const s=T.len+46;frame(T,s,f);const h=at(T.h,s);brd.position.copy(f.P);brd.position.y+=5.1;brd.rotation.y=-h;brdOn=brdShown=brdRec=0;board()}
 // widok na tablicę; w pionie tablica trafia w górną część ekranu, żeby zostało miejsce na wynik
@@ -1029,7 +1026,7 @@ function finish(){if(trn){save.trn=save.trn||[0,0];save.trn[save.md]=1;store();f
   const list=sv().rec[lv]=sv().rec[lv]||[],me={n:nm(turn),t:+S.t.toFixed(3),c:turn,m:how(),g:gasF(),d:dayId()},rec=!list.length||me.t<list[0].t;
   const cln=!S.bumps&&!S.falls&&!S.tips,md0=medal(lv,S.t,gasF()),cl=sv().cl=sv().cl||[],clN=cln&&md0&&!cl[lv];if(clN)cl[lv]=1;let dyI='';if(dy){const b=dayB(),w=!b||me.t<b.t;if(w)sv().dy={d:dayId(),n:me.n,t:me.t};dyI=w?(b?'Nowy najlepszy czas na torze dnia! ':''):'Najlepszy czas dziś: '+ft(b.t)+' ('+b.n+'). '}
   const had=list.length;list.push(me);list.sort((a,b)=>a.t-b.t);list.length=Math.min(list.length,5);brdRec=rec;if(rec&&had)announce(me.n);if(rec)sv().ghost[lv]={n:me.n,t:me.t,p:S.log,sp:S.sp};unlock();store();
-  runs.push({...me,f:S.falls,sp:S.sp});board(me);const N=gpN(),R=RN(),K=gpK(),next=K+1<N,md=medal(lv,S.t,gasF()),falls=n=>n?'wypadnięcia: '+n:'',j=a=>a.filter(Boolean).join(', ');
+  runs.push({...me,f:S.falls,sp:S.sp,mx:Math.round(S.max*3.6)});board(me);const N=gpN(),R=RN(),K=gpK(),next=K+1<N,md=medal(lv,S.t,gasF()),falls=n=>n?'wypadnięcia: '+n:'',j=a=>a.filter(Boolean).join(', ');
   // progi medali: kolor, nazwa, czas i ile zabrakło albo ile było zapasu
   const lim=[['#f2c230','Złoto'],['#c9d3da','Srebro'],['#c98046','Brąz']].map(([c,n],i)=>[c,n,LIM(lv)[i]]).map(([c,n,k])=>[c,n,rfm(lv,gasF())*k]),medals=()=>lim.map(([c,n,k])=>row(c,S.t<=k?'✓':'',n,k,S.t<=k?'zdobyte, zapas '+fmt(k-S.t)+' s':'zabrakło '+fmt(S.t-k)+' s')).join('')+`<div class="row"><i style="background:#7fe0ff"></i><b>${cln?'✓':''}</b><span>Czysty przejazd<small>${cln?md0?clN?'nowa odznaka tego toru!':'bez uderzenia w bandę':'bez uderzenia, ale odznaka wymaga też medalu':S.bumps?'uderzenia w bandę: '+S.bumps:'była wywrotka'}</small></span></div>`;
   const med1=medN(),fre=LKS.flatMap((A,k)=>A.filter(o=>!opn(o,med0)&&opn(o,med1)).map(o=>['kombinezon ','kask ','sanki '][k]+'„'+o[0]+'”'));
