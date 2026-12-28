@@ -310,14 +310,15 @@ const lvls=()=>LEVELS.map((L,i)=>i).filter(i=>kind(i)===save.md&&!LEVELS[i].trn)
 const fixLv=()=>{save.gear=save.md?0:1;if(!trn&&!lvls().includes(lv))lv=lvls()[0]};
 let lv=0;fixLv();
 // ---- pogoda i pora dnia. w: 0 bezchmurnie, 1 lekki śnieg, 2 śnieżyca, 3 gęsta mgła; at: od której części trasy się zaczyna (0 = od startu). Na szybkość sanek nie wpływa
-let WX={sky:LEVELS[lv].sky,w:0,at:0},wxLv=-1,wxN=0,dy=0,dyP=0;
+let WX={sky:LEVELS[lv].sky,w:0,at:0},dy=0,dyP=0;
 const wxKey=()=>lv+WX.sky,WXN=['bezchmurnie','lekki śnieg','śnieżyca','gęsta mgła miejscami'],SKN={day:'dzień',arena:'dzień',snow:'dzień',dusk:'zachód słońca',night:'noc',mist:'poranek'};
-const rollWx=(i,q=Math.random)=>{const a=q(),b=q(),c=q(),d=q(),w=b<.55?0:b<.77?1:b<.89?2:3;return{sky:LEVELS[i].name==='Nocny Lodospad'?'night':a<.42?(i%2?'day':'arena'):a<.64?'dusk':a<.84?'night':'mist',w,at:w&&w<3&&c<.35?.25+.3*d:0,z:q()}};
+const rollWx=(i,q=Math.random)=>{const a=q(),b=q(),c=q(),d=q(),n=q===Math.random,w=n?(b<.3?0:b<.55?1:b<.75?2:3):b<.55?0:b<.77?1:b<.89?2:3,x=n?[.27,.52,.77]:[.42,.64,.84];return{sky:LEVELS[i].name==='Nocny Lodospad'?'night':a<x[0]?(i%2?'day':'arena'):a<x[1]?'dusk':a<x[2]?'night':'mist',w,at:w&&w<3&&c<.35?.25+.3*d:0,z:q()}};
 // tor dnia: ten sam dla wszystkich, wynika z daty
 const dayId=()=>{const d=new Date();return d.getFullYear()*1e4+(d.getMonth()+1)*100+d.getDate()},dayT=(o=0)=>{const id=dayId(),z=new Date(),n=Date.UTC(z.getFullYear(),z.getMonth(),z.getDate())/864e5+o;let h=1;const q=()=>{h=(h*48271+11)%2147483647;return h/2147483647},sd0=d=>{h=(d*7919+save.md*104729)%2147483647;for(let k=0;k<4;k++)q()},l=lvls();let j=0;for(let d=20780;d<=n;d++){sd0(d);j=(j+1+(q()*(l.length-1)|0))%l.length}const i=l[j];return{id,lv:i,wx:rollWx(i,q)}},dayB=()=>{const b=sv().dy;return b&&b.d===dayId()?b:null};
 const dayTx=()=>{const d=dayT(),b=dayB();return new Date().toLocaleDateString({pl:'pl-PL',en:'en-GB',de:'de-DE'}[LG],{day:'numeric',month:'long'})+': '+trName(d.lv)+'. '+SKN[d.wx.sky][0].toUpperCase()+SKN[d.wx.sky].slice(1)+', '+(d.wx.at?'potem ':'')+WXN[d.wx.w]+'. '+(b?'Najlepszy czas dziś: '+ft(b.t)+', '+esc(b.n):'Jutro będzie inny')};
-// nowe losowanie przed każdą rozgrywką; przy powtarzaniu tego samego toru pora dnia zmienia się co trzeci raz, żeby start był natychmiast
-function newWx(){if(trn)WX={sky:LEVELS[lv].sky,w:0,at:0};else if(dy)WX=dayT().wx;else{const e=rollWx(lv);if(wxLv===lv&&++wxN%3)e.sky=WX.sky;else if(wxLv!==lv)wxN=0;WX=e}wxLv=trn||dy?-1:lv}
+// nowe losowanie przed każdą rozgrywką; save.lw pamięta poprzednie warunki, także po zamknięciu gry. Tor dnia losuje po staremu, z daty
+let envRT=null;const sameSky=(a,b)=>SKN[a]===SKN[b];
+function newWx(){if(trn)WX={sky:LEVELS[lv].sky,w:0,at:0};else if(dy)WX=dayT().wx;else{const l=save.lw||[];let e,k=0;do e=rollWx(lv);while(++k<60&&(e.w===l[1]||(k<30&&sameSky(e.sky,l[0]))));WX=e;save.lw=[e.sky,e.w];store()}}
 function shape(T){let a=1e9,b=-1e9,c=1e9,d=-1e9;for(let i=0;i<T.len;i+=6){a=Math.min(a,T.x[i]);b=Math.max(b,T.x[i]);c=Math.min(c,T.z[i]);d=Math.max(d,T.z[i])}
   const q=Math.max((b-a)/48,(d-c)/42);let p='';for(let i=0;i<T.len;i+=6)p+=(p?'L':'M')+((T.x[i]-(a+b)/2)/q+26).toFixed(1)+' '+((T.z[i]-(c+d)/2)/q+23).toFixed(1);return p}
 function opts(){$('rw').firstChild.textContent='Ile zjazdów? Liczy się suma czasów';$('o1').setAttribute('aria-checked',!!save.line);$('o2').setAttribute('aria-checked',!!save.gh);$('o3').setAttribute('aria-checked',!save.lo)}
@@ -642,7 +643,7 @@ let lvI=0;
 function load(i){
   if(world){if(world.userData.mTx)world.userData.mTx.dispose();scene.remove(world);world.traverse(o=>o.geometry&&o.geometry!==treeG&&o.geometry!==rockG&&o.geometry.dispose())}
   world=new THREE.Group();T=TR[i];const K=KS=SKY[WX.sky];sd=101+i*37;
-  {const k=WX.sky;if(sky.material.map)sky.material.map.dispose();sky.material.map=panT(k,3+.62*Math.atan((T.y[S0]-T.y[T.len])/(T.len-S0))/D2);sky.material.needsUpdate=true}const eT=envT(WX.sky,K);{const pm=new THREE.PMREMGenerator(ren),e=pm.fromEquirectangular(eT).texture;for(const m of[gloss,steel,visM,sm2,carbM,ironM,...sledM]){if(m.envMap&&m===gloss)m.envMap.dispose();m.envMap=e;m.needsUpdate=true}pm.dispose();eT.dispose()}
+  {const k=WX.sky;if(sky.material.map)sky.material.map.dispose();sky.material.map=panT(k,3+.62*Math.atan((T.y[S0]-T.y[T.len])/(T.len-S0))/D2);sky.material.needsUpdate=true}const eT=envT(WX.sky,K);{const pm=new THREE.PMREMGenerator(ren),e0=envRT;envRT=pm.fromEquirectangular(eT);const e=envRT.texture;for(const m of[gloss,steel,visM,sm2,carbM,ironM,...sledM]){m.envMap=e;m.needsUpdate=true}pm.dispose();eT.dispose();if(e0)e0.dispose()}
   scene.fog=new THREE.FogExp2(new THREE.Color(K.fg||K.hor).convertSRGBToLinear().getHex(),K.fog);
   hemi.color.set(K.amb);hemi.groundColor.set(K.gnd);hemi.intensity=K.ai;sun.color.set(K.sun);sun.intensity=K.si;ren.toneMappingExposure=K.exp;
   const lampAt=s=>K.lamp?.42+.95*Math.exp(-(((s%24)-12)**2)/42):1;
@@ -1015,7 +1016,7 @@ function round(){turn=run=0;runs=[];newWx();aiNew();start()}
 // zapis: tor, zjazd, kolejność, czasy, imiona i stroje; zjazd przerwany w połowie jedzie się od nowa
 const park=q=>{save.gs={md:save.md,np:save.np,names:[...save.names],look:JSON.parse(JSON.stringify(save.look||[])),tot,totX,runs:[],lv,turn:0,run:0,wx:null,...q};store()},unpark=()=>{delete save.gs;store()};
 async function resume(){const q=save.gs;if(!q)return;if(save.tilt&&!tiltOk()){save.rsm=1;store();const ok=await wakeTilt();save.rsm=0;if(!ok)save.tilt=save.joy=0;ctl()}
-  Object.assign(save,{md:q.md,np:q.np,names:[...q.names],look:JSON.parse(JSON.stringify(q.look)),isGp:1});trn=dy=trP=dyP=0;lv=q.lv;fixLv();store();turn=q.turn;run=q.run;runs=q.runs.slice();tot=q.tot.map(a=>[...a]);totX=q.totX.map(a=>[...a]);newWx();if(q.wx)WX=q.wx;aiNew();start()}
+  Object.assign(save,{md:q.md,np:q.np,names:[...q.names],look:JSON.parse(JSON.stringify(q.look)),isGp:1});trn=dy=trP=dyP=0;lv=q.lv;fixLv();store();turn=q.turn;run=q.run;runs=q.runs.slice();tot=q.tot.map(a=>[...a]);totX=q.totX.map(a=>[...a]);newWx();if(q.wx){WX=q.wx;save.lw=[WX.sky,WX.w]}aiNew();start()}
 function gsUI(){const q=save.gs,b=$('t4');b.hidden=!q;if(!q)return;b.innerHTML='<b>Wróć do Grand Prix</b><small>'+trName(q.lv)+', zjazd '+(q.run+1)+' z 2</small>'+(q.np>1?'<small>Teraz jedzie '+esc(q.names[q.turn].trim())+'</small>':'')}
 function newGp(){if(!save.gs)return grand();scr2('');result('Masz zapisane Grand Prix','','Możesz do niego wrócić albo zacząć od nowa. Nowe kasuje zapisane.','Wróć do zapisanego',resume,'Zacznij nowe',grand);$('e3').textContent='Powrót';$('e3').onclick=()=>{show('end',0);comp()}}
 function grand(){unpark();fixLv();lv=gpL()[0];tot=[];totX=[];round()}
