@@ -849,11 +849,11 @@ addEventListener('devicemotion',e=>{const g=e.accelerationIncludingGravity;if(!g
 const tiltOk=()=>!!save.tilt&&performance.now()-tl.last<1500;
 const tiltIn=()=>{const d=tl.a-tl.z,sl=!!T.nat,m=Math.max(0,Math.abs(d)-(sl?2:3.5))/((28-save.sens*2.3)*(sl?.8:1));return Math.sign(d)*Math.min(1,m)**(sl?1:1.4)};
 // „prosto”: średnia z pierwszej spokojnej sekundy po linii startu albo po wypadnięciu, potem powolne dostrajanie
-const calm=()=>{tl.c=1.1;tl.sum=tl.n=tl.ps=tl.ps2=0};
-function level(dt){if(tl.c<=0){const q=Math.min(1,dt*(T.nat?.04:.3));if(tl.p>tl.pz)tl.pz+=(tl.p-tl.pz)*q;if(tl.p2>tl.pz2)tl.pz2+=(tl.p2-tl.pz2)*q}if(tl.c>0){tl.c-=dt;if(tl.c<.85){tl.sum+=tl.a;tl.ps+=tl.p;tl.ps2+=tl.p2;tl.n++}if(tl.c<=0){tl.z=clamp(tl.n?tl.sum/tl.n:tl.avg,-35,35);tl.pz=tl.n?tl.ps/tl.n:tl.p;tl.pz2=tl.n?tl.ps2/tl.n:tl.p2}return 0}const d=tl.a-tl.z;if(Math.abs(d)<3.5&&Math.abs(S.ph)<.15)tl.z+=d*Math.min(1,dt*.35);return tiltIn()}
+const flatZ=p=>Math.max(p,Math.min(p+6,38)),calm=()=>{tl.c=1.1;tl.sum=tl.n=tl.ps=tl.ps2=0};
+function level(dt){if(tl.c<=0){const q=Math.min(1,dt*(T.nat?.04:.3));if(tl.p>tl.pz)tl.pz+=(tl.p-tl.pz)*q;if(tl.p2>tl.pz2)tl.pz2+=(tl.p2-tl.pz2)*q}if(tl.c>0){tl.c-=dt;if(tl.c<.85){tl.sum+=tl.a;tl.ps+=tl.p;tl.ps2+=tl.p2;tl.n++}if(tl.c<=0){tl.z=clamp(tl.n?tl.sum/tl.n:tl.avg,-35,35);tl.pz=tl.n?tl.ps/tl.n:tl.p;tl.pz2=tl.n?tl.ps2/tl.n:tl.p2;tl.pz=flatZ(tl.pz);tl.pz2=flatZ(tl.pz2)}return 0}const d=tl.a-tl.z;if(Math.abs(d)<3.5&&Math.abs(S.ph)<.15)tl.z+=d*Math.min(1,dt*.35);return tiltIn()}
 const late=(p,ms)=>Promise.race([Promise.resolve(p).catch(()=>null),new Promise(q=>setTimeout(()=>q(null),ms))]),nap=ms=>new Promise(q=>setTimeout(q,ms));
 // do przodu (góra telefonu od siebie) przyspiesza, do siebie hamuje
-const tiltGas=()=>{if(!save.gas||tl.c>0)return 0;const d1=tl.pz-tl.p,d2=tl.pz2-tl.p2,d=d1*d2<=0?0:Math.abs(d1)<Math.abs(d2)?d1:d2,br=T.nat&&d<0,m=Math.max(0,Math.abs(d)-(br?4:d>0?3:6))/(br?13-save.sens*.7:d>0?12-save.sens*.8:24-save.sens*1.4);return Math.sign(d)*Math.min(1,m)};
+const tiltGas=()=>{if(!save.gas||tl.c>0)return 0;const d1=tl.pz-tl.p,d2=tl.pz2-tl.p2,d=d1*d2<=0?0:Math.abs(d1)<Math.abs(d2)?d1:d2,br=T.nat&&d<0,m=Math.max(0,Math.abs(d)-(br?4:d>0?2:6))/(br?13-save.sens*.7:d>0?6-save.sens*.4:24-save.sens*1.4);return Math.sign(d)*Math.min(1,m)};
 // ---- dżojstik: podstawa pojawia się pod kciukiem
 const HOW=['','żyroskop','dżojstik'],jy={x:0,y:0,id:null};
 const how=()=>tiltOk()?1:!save.tilt&&save.joy?2:0,hasGas=()=>how()===2||(how()===1&&!!save.gas),
